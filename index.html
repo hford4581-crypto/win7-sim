@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Windows 7 Simulator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: -apple-system, 'Segoe UI', Tahoma, sans-serif; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  .win7-bg {
+    width: 100%; height: 100%; position: absolute; top: 0; left: 0;
+    background: radial-gradient(circle at 80% 70%, rgba(160, 235, 255, 0.7) 0%, rgba(0, 120, 215, 0) 45%),
+                radial-gradient(circle at 20% 20%, rgba(45, 165, 245, 0.8) 0%, rgba(10, 75, 150, 0) 60%),
+                linear-gradient(135deg, #0b4f94 0%, #1579c9 45%, #29a3e8 75%, #0d5aa7 100%);
+    overflow: hidden; pointer-events: none;
+  }
+  .swirl { position: absolute; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); pointer-events: none; }
+  .swirl-1 { width: 140vw; height: 140vw; top: -90vw; left: -20vw; }
+  .swirl-2 { width: 120vw; height: 90vw; bottom: -50vw; right: -10vw; border-color: rgba(144, 238, 144, 0.3); }
+  .nav-radio, .app-toggle { display: none; }
+  .screen { display: none; width: 100%; height: 100%; position: relative; z-index: 10; }
+  #nav-lang:checked ~ #screen-lang { display: flex; }
+  #nav-install:checked ~ #screen-install { display: flex; }
+  #nav-prep:checked ~ #screen-preparing { display: flex; }
+  #nav-login:checked ~ #screen-login { display: flex; }
+  #nav-desktop:checked ~ #screen-desktop { display: flex; }
+  .setup-container { align-items: center; justify-content: center; background: radial-gradient(circle at center, #1e62b5 0%, #092c61 100%); padding: 15px; }
+  .aero-window {
+    width: 100%; max-width: 600px; height: 430px;
+    background: linear-gradient(180deg, rgba(185,215,245,0.85) 0%, rgba(145,185,225,0.75) 100%);
+    border: 1px solid rgba(255,255,255,0.7); border-radius: 8px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.4);
+    padding: 6px; display: flex; flex-direction: column;
+  }
+  .title-bar { display: flex; justify-content: space-between; align-items: center; padding: 2px 6px 6px 6px; color: #000; font-size: 13px; text-shadow: 0 0 5px #fff; }
+  .window-controls { display: flex; gap: 2px; }
+  .win-btn { width: 26px; height: 18px; border: 1px solid #555; border-radius: 3px; background: linear-gradient(180deg, #f0f0f0 0%, #cfd8e3 100%); font-size: 11px; display: flex; align-items: center; justify-content: center; color: #333; cursor: pointer; }
+  .win-btn.close { background: linear-gradient(180deg, #f29b9b 0%, #d94343 100%); color: white; width: 38px; }
+  .setup-inner {
+    flex: 1; background: linear-gradient(135deg, #104e96 0%, #1d76c9 50%, #37a3eb 100%);
+    border: 1px solid #3c6e9c; position: relative; display: flex; flex-direction: column; align-items: center; color: white; padding: 25px 15px;
+  }
+  .win-flag { display: grid; grid-template-columns: 22px 22px; grid-template-rows: 22px 22px; gap: 4px; transform: skew(-8deg, -4deg); margin-bottom: 10px; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4)); }
+  .flag-tl { background: linear-gradient(135deg, #f35325, #d1340a); border-radius: 3px 8px 2px 4px; }
+  .flag-tr { background: linear-gradient(135deg, #81bc06, #5d8c00); border-radius: 8px 3px 4px 2px; }
+  .flag-bl { background: linear-gradient(135deg, #05a6f0, #0078d7); border-radius: 4px 2px 8px 3px; }
+  .flag-br { background: linear-gradient(135deg, #ffba08, #d99600); border-radius: 2px 4px 3px 8px; }
+  .win7-title { font-size: 32px; font-weight: 300; letter-spacing: 0.5px; margin-bottom: 25px; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
+  .win7-title span { font-weight: 600; }
+  .form-grid { display: grid; grid-template-columns: 150px 210px; gap: 10px; align-items: center; font-size: 12px; }
+  .form-grid label { text-align: right; }
+  .form-grid select { padding: 4px; border: 1px solid #707070; background: #fff; font-size: 12px; color: #000; }
+  .classic-btn { display: inline-block; padding: 7px 26px; background: linear-gradient(180deg, #f2f2f2 0%, #ebebeb 50%, #dddddd 51%, #cfcfcf 100%); border: 1px solid #707070; border-radius: 3px; color: #000; font-size: 13px; cursor: pointer; box-shadow: inset 0 0 0 1px #fff; text-align: center; }
+  .next-btn { position: absolute; bottom: 18px; right: 18px; }
+  .install-now-btn { display: flex; align-items: center; gap: 14px; padding: 12px 26px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 5px; color: white; font-size: 19px; cursor: pointer; }
+  .arrow-orb { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #7fd4ff, #0066cc); border: 1px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; color: white; cursor: pointer; }
+  .setup-footer-links { position: absolute; bottom: 18px; left: 20px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; color: #cde6ff; }
+  .copyright { margin-top: 8px; font-size: 10px; color: rgba(255,255,255,0.8); }
+  .preparing-screen { flex-direction: column; align-items: center; justify-content: center; color: white; gap: 24px; }
+  .prep-center { display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 300; }
+  .win7-spinner { width: 26px; height: 26px; border: 3px solid rgba(255,255,255,0.25); border-top: 3px solid #7fe5ff; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+  .bottom-branding { position: absolute; bottom: 30px; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 300; }
+  .login-screen { flex-direction: column; align-items: center; justify-content: center; color: white; }
+  .avatar-frame { width: 130px; height: 130px; border-radius: 12px; background: linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0.2)); padding: 8px; margin-bottom: 12px; }
+  .daisy-avatar {
+    width: 100%; height: 100%; border-radius: 6px;
+    background: radial-gradient(circle at 50% 95%, #6b4c00 0%, #c99800 22%, transparent 25%),
+                repeating-conic-gradient(from 250deg at 50% 95%, #ff8c00 0deg 6deg, #ff5500 6deg 12deg),
+                linear-gradient(180deg, #3ba3f8 0%, #8ad0ff 100%);
+  }
+  .username-label { font-size: 24px; }
+  .locked-status { font-size: 13px; margin-bottom: 14px; }
+  .password-row { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+  .password-input { width: 210px; height: 30px; padding: 0 8px; border-radius: 3px; border: 1px solid #3c7fb1; font-size: 14px; user-select: text; -webkit-user-select: text; }
+  .switch-user-btn { padding: 6px 18px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 4px; color: white; font-size: 13px; cursor: pointer; }
+  .desktop-screen { flex-direction: column; justify-content: space-between; }
+  .desktop-icons { padding: 16px; display: flex; flex-direction: column; flex-wrap: wrap; height: calc(100% - 45px); gap: 14px; width: 230px; }
+  .icon-item { display: flex; flex-direction: column; align-items: center; color: white; font-size: 12px; text-align: center; text-shadow: 0 1px 3px #000; cursor: pointer; padding: 5px; border-radius: 4px; width: 90px; }
+  .icon-box { width: 38px; height: 38px; background: linear-gradient(135deg, #a8e0ff, #2b88d8); border: 1px solid #fff; border-radius: 5px; margin-bottom: 5px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .app-window {
+    display: none; position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
+    width: 92%; max-width: 660px; height: calc(100% - 85px);
+    background: linear-gradient(180deg, rgba(185,215,245,0.92) 0%, rgba(145,185,225,0.88) 100%);
+    border: 1px solid rgba(255,255,255,0.85); border-radius: 8px; box-shadow: 0 15px 40px rgba(0,0,0,0.65); padding: 6px; flex-direction: column; z-index: 15;
+  }
+  #app-ie:checked ~ .win-ie { display: flex; z-index: 19; }
+  #app-mc:checked ~ .win-mc { display: flex; z-index: 20; }
+  #app-notepad:checked ~ .win-notepad { display: flex; z-index: 17; }
+  #app-computer:checked ~ .win-computer { display: flex; z-index: 16; }
+  .app-body { flex: 1; background: #fff; border: 1px solid #555; display: flex; flex-direction: column; overflow: hidden; color: #000; }
+  .mc-header { background: #3b2a1a; color: #fff; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #22170d; font-size: 13px; }
+  .mc-world { flex: 1; background: #87ceeb; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
+  .mc-grid { display: grid; grid-template-columns: repeat(8, 38px); grid-template-rows: repeat(6, 38px); border: 3px solid #222; }
+  .mc-slot { width: 38px; height: 38px; position: relative; }
+  .mc-cell { display: none; width: 100%; height: 100%; cursor: pointer; border: 1px solid rgba(0,0,0,0.12); }
+  .blk-sky { background: #87ceeb; }
+  .blk-grass { background: linear-gradient(180deg, #52a535 0%, #52a535 28%, #866043 29%, #866043 100%); }
+  .blk-dirt { background: #866043; }
+  .blk-stone { background: #7d7d7d; }
+  .blk-wood { background: #6b5130; }
+  #mc-0-0:checked ~ .mc-grid .mc-lbl-0-1 { display: flex; }
+#mc-0-1:checked ~ .mc-grid .mc-lbl-0-2 { display: flex; }
+#mc-0-2:checked ~ .mc-grid .mc-lbl-0-3 { display: flex; }
+#mc-0-3:checked ~ .mc-grid .mc-lbl-0-4 { display: flex; }
+#mc-0-4:checked ~ .mc-grid .mc-lbl-0-0 { display: flex; }
+#mc-1-0:checked ~ .mc-grid .mc-lbl-1-1 { display: flex; }
+#mc-1-1:checked ~ .mc-grid .mc-lbl-1-2 { display: flex; }
+#mc-1-2:checked ~ .mc-grid .mc-lbl-1-3 { display: flex; }
+#mc-1-3:checked ~ .mc-grid .mc-lbl-1-4 { display: flex; }
+#mc-1-4:checked ~ .mc-grid .mc-lbl-1-0 { display: flex; }
+#mc-2-0:checked ~ .mc-grid .mc-lbl-2-1 { display: flex; }
+#mc-2-1:checked ~ .mc-grid .mc-lbl-2-2 { display: flex; }
+#mc-2-2:checked ~ .mc-grid .mc-lbl-2-3 { display: flex; }
+#mc-2-3:checked ~ .mc-grid .mc-lbl-2-4 { display: flex; }
+#mc-2-4:checked ~ .mc-grid .mc-lbl-2-0 { display: flex; }
+#mc-3-0:checked ~ .mc-grid .mc-lbl-3-1 { display: flex; }
+#mc-3-1:checked ~ .mc-grid .mc-lbl-3-2 { display: flex; }
+#mc-3-2:checked ~ .mc-grid .mc-lbl-3-3 { display: flex; }
+#mc-3-3:checked ~ .mc-grid .mc-lbl-3-4 { display: flex; }
+#mc-3-4:checked ~ .mc-grid .mc-lbl-3-0 { display: flex; }
+#mc-4-0:checked ~ .mc-grid .mc-lbl-4-1 { display: flex; }
+#mc-4-1:checked ~ .mc-grid .mc-lbl-4-2 { display: flex; }
+#mc-4-2:checked ~ .mc-grid .mc-lbl-4-3 { display: flex; }
+#mc-4-3:checked ~ .mc-grid .mc-lbl-4-4 { display: flex; }
+#mc-4-4:checked ~ .mc-grid .mc-lbl-4-0 { display: flex; }
+#mc-5-0:checked ~ .mc-grid .mc-lbl-5-1 { display: flex; }
+#mc-5-1:checked ~ .mc-grid .mc-lbl-5-2 { display: flex; }
+#mc-5-2:checked ~ .mc-grid .mc-lbl-5-3 { display: flex; }
+#mc-5-3:checked ~ .mc-grid .mc-lbl-5-4 { display: flex; }
+#mc-5-4:checked ~ .mc-grid .mc-lbl-5-0 { display: flex; }
+#mc-6-0:checked ~ .mc-grid .mc-lbl-6-1 { display: flex; }
+#mc-6-1:checked ~ .mc-grid .mc-lbl-6-2 { display: flex; }
+#mc-6-2:checked ~ .mc-grid .mc-lbl-6-3 { display: flex; }
+#mc-6-3:checked ~ .mc-grid .mc-lbl-6-4 { display: flex; }
+#mc-6-4:checked ~ .mc-grid .mc-lbl-6-0 { display: flex; }
+#mc-7-0:checked ~ .mc-grid .mc-lbl-7-1 { display: flex; }
+#mc-7-1:checked ~ .mc-grid .mc-lbl-7-2 { display: flex; }
+#mc-7-2:checked ~ .mc-grid .mc-lbl-7-3 { display: flex; }
+#mc-7-3:checked ~ .mc-grid .mc-lbl-7-4 { display: flex; }
+#mc-7-4:checked ~ .mc-grid .mc-lbl-7-0 { display: flex; }
+#mc-8-0:checked ~ .mc-grid .mc-lbl-8-1 { display: flex; }
+#mc-8-1:checked ~ .mc-grid .mc-lbl-8-2 { display: flex; }
+#mc-8-2:checked ~ .mc-grid .mc-lbl-8-3 { display: flex; }
+#mc-8-3:checked ~ .mc-grid .mc-lbl-8-4 { display: flex; }
+#mc-8-4:checked ~ .mc-grid .mc-lbl-8-0 { display: flex; }
+#mc-9-0:checked ~ .mc-grid .mc-lbl-9-1 { display: flex; }
+#mc-9-1:checked ~ .mc-grid .mc-lbl-9-2 { display: flex; }
+#mc-9-2:checked ~ .mc-grid .mc-lbl-9-3 { display: flex; }
+#mc-9-3:checked ~ .mc-grid .mc-lbl-9-4 { display: flex; }
+#mc-9-4:checked ~ .mc-grid .mc-lbl-9-0 { display: flex; }
+#mc-10-0:checked ~ .mc-grid .mc-lbl-10-1 { display: flex; }
+#mc-10-1:checked ~ .mc-grid .mc-lbl-10-2 { display: flex; }
+#mc-10-2:checked ~ .mc-grid .mc-lbl-10-3 { display: flex; }
+#mc-10-3:checked ~ .mc-grid .mc-lbl-10-4 { display: flex; }
+#mc-10-4:checked ~ .mc-grid .mc-lbl-10-0 { display: flex; }
+#mc-11-0:checked ~ .mc-grid .mc-lbl-11-1 { display: flex; }
+#mc-11-1:checked ~ .mc-grid .mc-lbl-11-2 { display: flex; }
+#mc-11-2:checked ~ .mc-grid .mc-lbl-11-3 { display: flex; }
+#mc-11-3:checked ~ .mc-grid .mc-lbl-11-4 { display: flex; }
+#mc-11-4:checked ~ .mc-grid .mc-lbl-11-0 { display: flex; }
+#mc-12-0:checked ~ .mc-grid .mc-lbl-12-1 { display: flex; }
+#mc-12-1:checked ~ .mc-grid .mc-lbl-12-2 { display: flex; }
+#mc-12-2:checked ~ .mc-grid .mc-lbl-12-3 { display: flex; }
+#mc-12-3:checked ~ .mc-grid .mc-lbl-12-4 { display: flex; }
+#mc-12-4:checked ~ .mc-grid .mc-lbl-12-0 { display: flex; }
+#mc-13-0:checked ~ .mc-grid .mc-lbl-13-1 { display: flex; }
+#mc-13-1:checked ~ .mc-grid .mc-lbl-13-2 { display: flex; }
+#mc-13-2:checked ~ .mc-grid .mc-lbl-13-3 { display: flex; }
+#mc-13-3:checked ~ .mc-grid .mc-lbl-13-4 { display: flex; }
+#mc-13-4:checked ~ .mc-grid .mc-lbl-13-0 { display: flex; }
+#mc-14-0:checked ~ .mc-grid .mc-lbl-14-1 { display: flex; }
+#mc-14-1:checked ~ .mc-grid .mc-lbl-14-2 { display: flex; }
+#mc-14-2:checked ~ .mc-grid .mc-lbl-14-3 { display: flex; }
+#mc-14-3:checked ~ .mc-grid .mc-lbl-14-4 { display: flex; }
+#mc-14-4:checked ~ .mc-grid .mc-lbl-14-0 { display: flex; }
+#mc-15-0:checked ~ .mc-grid .mc-lbl-15-1 { display: flex; }
+#mc-15-1:checked ~ .mc-grid .mc-lbl-15-2 { display: flex; }
+#mc-15-2:checked ~ .mc-grid .mc-lbl-15-3 { display: flex; }
+#mc-15-3:checked ~ .mc-grid .mc-lbl-15-4 { display: flex; }
+#mc-15-4:checked ~ .mc-grid .mc-lbl-15-0 { display: flex; }
+#mc-16-0:checked ~ .mc-grid .mc-lbl-16-1 { display: flex; }
+#mc-16-1:checked ~ .mc-grid .mc-lbl-16-2 { display: flex; }
+#mc-16-2:checked ~ .mc-grid .mc-lbl-16-3 { display: flex; }
+#mc-16-3:checked ~ .mc-grid .mc-lbl-16-4 { display: flex; }
+#mc-16-4:checked ~ .mc-grid .mc-lbl-16-0 { display: flex; }
+#mc-17-0:checked ~ .mc-grid .mc-lbl-17-1 { display: flex; }
+#mc-17-1:checked ~ .mc-grid .mc-lbl-17-2 { display: flex; }
+#mc-17-2:checked ~ .mc-grid .mc-lbl-17-3 { display: flex; }
+#mc-17-3:checked ~ .mc-grid .mc-lbl-17-4 { display: flex; }
+#mc-17-4:checked ~ .mc-grid .mc-lbl-17-0 { display: flex; }
+#mc-18-0:checked ~ .mc-grid .mc-lbl-18-1 { display: flex; }
+#mc-18-1:checked ~ .mc-grid .mc-lbl-18-2 { display: flex; }
+#mc-18-2:checked ~ .mc-grid .mc-lbl-18-3 { display: flex; }
+#mc-18-3:checked ~ .mc-grid .mc-lbl-18-4 { display: flex; }
+#mc-18-4:checked ~ .mc-grid .mc-lbl-18-0 { display: flex; }
+#mc-19-0:checked ~ .mc-grid .mc-lbl-19-1 { display: flex; }
+#mc-19-1:checked ~ .mc-grid .mc-lbl-19-2 { display: flex; }
+#mc-19-2:checked ~ .mc-grid .mc-lbl-19-3 { display: flex; }
+#mc-19-3:checked ~ .mc-grid .mc-lbl-19-4 { display: flex; }
+#mc-19-4:checked ~ .mc-grid .mc-lbl-19-0 { display: flex; }
+#mc-20-0:checked ~ .mc-grid .mc-lbl-20-1 { display: flex; }
+#mc-20-1:checked ~ .mc-grid .mc-lbl-20-2 { display: flex; }
+#mc-20-2:checked ~ .mc-grid .mc-lbl-20-3 { display: flex; }
+#mc-20-3:checked ~ .mc-grid .mc-lbl-20-4 { display: flex; }
+#mc-20-4:checked ~ .mc-grid .mc-lbl-20-0 { display: flex; }
+#mc-21-0:checked ~ .mc-grid .mc-lbl-21-1 { display: flex; }
+#mc-21-1:checked ~ .mc-grid .mc-lbl-21-2 { display: flex; }
+#mc-21-2:checked ~ .mc-grid .mc-lbl-21-3 { display: flex; }
+#mc-21-3:checked ~ .mc-grid .mc-lbl-21-4 { display: flex; }
+#mc-21-4:checked ~ .mc-grid .mc-lbl-21-0 { display: flex; }
+#mc-22-0:checked ~ .mc-grid .mc-lbl-22-1 { display: flex; }
+#mc-22-1:checked ~ .mc-grid .mc-lbl-22-2 { display: flex; }
+#mc-22-2:checked ~ .mc-grid .mc-lbl-22-3 { display: flex; }
+#mc-22-3:checked ~ .mc-grid .mc-lbl-22-4 { display: flex; }
+#mc-22-4:checked ~ .mc-grid .mc-lbl-22-0 { display: flex; }
+#mc-23-0:checked ~ .mc-grid .mc-lbl-23-1 { display: flex; }
+#mc-23-1:checked ~ .mc-grid .mc-lbl-23-2 { display: flex; }
+#mc-23-2:checked ~ .mc-grid .mc-lbl-23-3 { display: flex; }
+#mc-23-3:checked ~ .mc-grid .mc-lbl-23-4 { display: flex; }
+#mc-23-4:checked ~ .mc-grid .mc-lbl-23-0 { display: flex; }
+#mc-24-0:checked ~ .mc-grid .mc-lbl-24-1 { display: flex; }
+#mc-24-1:checked ~ .mc-grid .mc-lbl-24-2 { display: flex; }
+#mc-24-2:checked ~ .mc-grid .mc-lbl-24-3 { display: flex; }
+#mc-24-3:checked ~ .mc-grid .mc-lbl-24-4 { display: flex; }
+#mc-24-4:checked ~ .mc-grid .mc-lbl-24-0 { display: flex; }
+#mc-25-0:checked ~ .mc-grid .mc-lbl-25-1 { display: flex; }
+#mc-25-1:checked ~ .mc-grid .mc-lbl-25-2 { display: flex; }
+#mc-25-2:checked ~ .mc-grid .mc-lbl-25-3 { display: flex; }
+#mc-25-3:checked ~ .mc-grid .mc-lbl-25-4 { display: flex; }
+#mc-25-4:checked ~ .mc-grid .mc-lbl-25-0 { display: flex; }
+#mc-26-0:checked ~ .mc-grid .mc-lbl-26-1 { display: flex; }
+#mc-26-1:checked ~ .mc-grid .mc-lbl-26-2 { display: flex; }
+#mc-26-2:checked ~ .mc-grid .mc-lbl-26-3 { display: flex; }
+#mc-26-3:checked ~ .mc-grid .mc-lbl-26-4 { display: flex; }
+#mc-26-4:checked ~ .mc-grid .mc-lbl-26-0 { display: flex; }
+#mc-27-0:checked ~ .mc-grid .mc-lbl-27-1 { display: flex; }
+#mc-27-1:checked ~ .mc-grid .mc-lbl-27-2 { display: flex; }
+#mc-27-2:checked ~ .mc-grid .mc-lbl-27-3 { display: flex; }
+#mc-27-3:checked ~ .mc-grid .mc-lbl-27-4 { display: flex; }
+#mc-27-4:checked ~ .mc-grid .mc-lbl-27-0 { display: flex; }
+#mc-28-0:checked ~ .mc-grid .mc-lbl-28-1 { display: flex; }
+#mc-28-1:checked ~ .mc-grid .mc-lbl-28-2 { display: flex; }
+#mc-28-2:checked ~ .mc-grid .mc-lbl-28-3 { display: flex; }
+#mc-28-3:checked ~ .mc-grid .mc-lbl-28-4 { display: flex; }
+#mc-28-4:checked ~ .mc-grid .mc-lbl-28-0 { display: flex; }
+#mc-29-0:checked ~ .mc-grid .mc-lbl-29-1 { display: flex; }
+#mc-29-1:checked ~ .mc-grid .mc-lbl-29-2 { display: flex; }
+#mc-29-2:checked ~ .mc-grid .mc-lbl-29-3 { display: flex; }
+#mc-29-3:checked ~ .mc-grid .mc-lbl-29-4 { display: flex; }
+#mc-29-4:checked ~ .mc-grid .mc-lbl-29-0 { display: flex; }
+#mc-30-0:checked ~ .mc-grid .mc-lbl-30-1 { display: flex; }
+#mc-30-1:checked ~ .mc-grid .mc-lbl-30-2 { display: flex; }
+#mc-30-2:checked ~ .mc-grid .mc-lbl-30-3 { display: flex; }
+#mc-30-3:checked ~ .mc-grid .mc-lbl-30-4 { display: flex; }
+#mc-30-4:checked ~ .mc-grid .mc-lbl-30-0 { display: flex; }
+#mc-31-0:checked ~ .mc-grid .mc-lbl-31-1 { display: flex; }
+#mc-31-1:checked ~ .mc-grid .mc-lbl-31-2 { display: flex; }
+#mc-31-2:checked ~ .mc-grid .mc-lbl-31-3 { display: flex; }
+#mc-31-3:checked ~ .mc-grid .mc-lbl-31-4 { display: flex; }
+#mc-31-4:checked ~ .mc-grid .mc-lbl-31-0 { display: flex; }
+#mc-32-0:checked ~ .mc-grid .mc-lbl-32-1 { display: flex; }
+#mc-32-1:checked ~ .mc-grid .mc-lbl-32-2 { display: flex; }
+#mc-32-2:checked ~ .mc-grid .mc-lbl-32-3 { display: flex; }
+#mc-32-3:checked ~ .mc-grid .mc-lbl-32-4 { display: flex; }
+#mc-32-4:checked ~ .mc-grid .mc-lbl-32-0 { display: flex; }
+#mc-33-0:checked ~ .mc-grid .mc-lbl-33-1 { display: flex; }
+#mc-33-1:checked ~ .mc-grid .mc-lbl-33-2 { display: flex; }
+#mc-33-2:checked ~ .mc-grid .mc-lbl-33-3 { display: flex; }
+#mc-33-3:checked ~ .mc-grid .mc-lbl-33-4 { display: flex; }
+#mc-33-4:checked ~ .mc-grid .mc-lbl-33-0 { display: flex; }
+#mc-34-0:checked ~ .mc-grid .mc-lbl-34-1 { display: flex; }
+#mc-34-1:checked ~ .mc-grid .mc-lbl-34-2 { display: flex; }
+#mc-34-2:checked ~ .mc-grid .mc-lbl-34-3 { display: flex; }
+#mc-34-3:checked ~ .mc-grid .mc-lbl-34-4 { display: flex; }
+#mc-34-4:checked ~ .mc-grid .mc-lbl-34-0 { display: flex; }
+#mc-35-0:checked ~ .mc-grid .mc-lbl-35-1 { display: flex; }
+#mc-35-1:checked ~ .mc-grid .mc-lbl-35-2 { display: flex; }
+#mc-35-2:checked ~ .mc-grid .mc-lbl-35-3 { display: flex; }
+#mc-35-3:checked ~ .mc-grid .mc-lbl-35-4 { display: flex; }
+#mc-35-4:checked ~ .mc-grid .mc-lbl-35-0 { display: flex; }
+#mc-36-0:checked ~ .mc-grid .mc-lbl-36-1 { display: flex; }
+#mc-36-1:checked ~ .mc-grid .mc-lbl-36-2 { display: flex; }
+#mc-36-2:checked ~ .mc-grid .mc-lbl-36-3 { display: flex; }
+#mc-36-3:checked ~ .mc-grid .mc-lbl-36-4 { display: flex; }
+#mc-36-4:checked ~ .mc-grid .mc-lbl-36-0 { display: flex; }
+#mc-37-0:checked ~ .mc-grid .mc-lbl-37-1 { display: flex; }
+#mc-37-1:checked ~ .mc-grid .mc-lbl-37-2 { display: flex; }
+#mc-37-2:checked ~ .mc-grid .mc-lbl-37-3 { display: flex; }
+#mc-37-3:checked ~ .mc-grid .mc-lbl-37-4 { display: flex; }
+#mc-37-4:checked ~ .mc-grid .mc-lbl-37-0 { display: flex; }
+#mc-38-0:checked ~ .mc-grid .mc-lbl-38-1 { display: flex; }
+#mc-38-1:checked ~ .mc-grid .mc-lbl-38-2 { display: flex; }
+#mc-38-2:checked ~ .mc-grid .mc-lbl-38-3 { display: flex; }
+#mc-38-3:checked ~ .mc-grid .mc-lbl-38-4 { display: flex; }
+#mc-38-4:checked ~ .mc-grid .mc-lbl-38-0 { display: flex; }
+#mc-39-0:checked ~ .mc-grid .mc-lbl-39-1 { display: flex; }
+#mc-39-1:checked ~ .mc-grid .mc-lbl-39-2 { display: flex; }
+#mc-39-2:checked ~ .mc-grid .mc-lbl-39-3 { display: flex; }
+#mc-39-3:checked ~ .mc-grid .mc-lbl-39-4 { display: flex; }
+#mc-39-4:checked ~ .mc-grid .mc-lbl-39-0 { display: flex; }
+#mc-40-0:checked ~ .mc-grid .mc-lbl-40-1 { display: flex; }
+#mc-40-1:checked ~ .mc-grid .mc-lbl-40-2 { display: flex; }
+#mc-40-2:checked ~ .mc-grid .mc-lbl-40-3 { display: flex; }
+#mc-40-3:checked ~ .mc-grid .mc-lbl-40-4 { display: flex; }
+#mc-40-4:checked ~ .mc-grid .mc-lbl-40-0 { display: flex; }
+#mc-41-0:checked ~ .mc-grid .mc-lbl-41-1 { display: flex; }
+#mc-41-1:checked ~ .mc-grid .mc-lbl-41-2 { display: flex; }
+#mc-41-2:checked ~ .mc-grid .mc-lbl-41-3 { display: flex; }
+#mc-41-3:checked ~ .mc-grid .mc-lbl-41-4 { display: flex; }
+#mc-41-4:checked ~ .mc-grid .mc-lbl-41-0 { display: flex; }
+#mc-42-0:checked ~ .mc-grid .mc-lbl-42-1 { display: flex; }
+#mc-42-1:checked ~ .mc-grid .mc-lbl-42-2 { display: flex; }
+#mc-42-2:checked ~ .mc-grid .mc-lbl-42-3 { display: flex; }
+#mc-42-3:checked ~ .mc-grid .mc-lbl-42-4 { display: flex; }
+#mc-42-4:checked ~ .mc-grid .mc-lbl-42-0 { display: flex; }
+#mc-43-0:checked ~ .mc-grid .mc-lbl-43-1 { display: flex; }
+#mc-43-1:checked ~ .mc-grid .mc-lbl-43-2 { display: flex; }
+#mc-43-2:checked ~ .mc-grid .mc-lbl-43-3 { display: flex; }
+#mc-43-3:checked ~ .mc-grid .mc-lbl-43-4 { display: flex; }
+#mc-43-4:checked ~ .mc-grid .mc-lbl-43-0 { display: flex; }
+#mc-44-0:checked ~ .mc-grid .mc-lbl-44-1 { display: flex; }
+#mc-44-1:checked ~ .mc-grid .mc-lbl-44-2 { display: flex; }
+#mc-44-2:checked ~ .mc-grid .mc-lbl-44-3 { display: flex; }
+#mc-44-3:checked ~ .mc-grid .mc-lbl-44-4 { display: flex; }
+#mc-44-4:checked ~ .mc-grid .mc-lbl-44-0 { display: flex; }
+#mc-45-0:checked ~ .mc-grid .mc-lbl-45-1 { display: flex; }
+#mc-45-1:checked ~ .mc-grid .mc-lbl-45-2 { display: flex; }
+#mc-45-2:checked ~ .mc-grid .mc-lbl-45-3 { display: flex; }
+#mc-45-3:checked ~ .mc-grid .mc-lbl-45-4 { display: flex; }
+#mc-45-4:checked ~ .mc-grid .mc-lbl-45-0 { display: flex; }
+#mc-46-0:checked ~ .mc-grid .mc-lbl-46-1 { display: flex; }
+#mc-46-1:checked ~ .mc-grid .mc-lbl-46-2 { display: flex; }
+#mc-46-2:checked ~ .mc-grid .mc-lbl-46-3 { display: flex; }
+#mc-46-3:checked ~ .mc-grid .mc-lbl-46-4 { display: flex; }
+#mc-46-4:checked ~ .mc-grid .mc-lbl-46-0 { display: flex; }
+#mc-47-0:checked ~ .mc-grid .mc-lbl-47-1 { display: flex; }
+#mc-47-1:checked ~ .mc-grid .mc-lbl-47-2 { display: flex; }
+#mc-47-2:checked ~ .mc-grid .mc-lbl-47-3 { display: flex; }
+#mc-47-3:checked ~ .mc-grid .mc-lbl-47-4 { display: flex; }
+#mc-47-4:checked ~ .mc-grid .mc-lbl-47-0 { display: flex; }
+  .mc-hotbar { margin-top: 12px; background: rgba(0,0,0,0.65); padding: 6px 12px; border-radius: 4px; color: #fff; font-size: 12px; text-align: center; }
+  .ie-toolbar { background: linear-gradient(180deg, #f5f9fc 0%, #dce8f4 100%); padding: 6px; border-bottom: 1px solid #a0b8d0; display: flex; align-items: center; gap: 6px; }
+  .ie-nav-btn { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(180deg, #62b5f6, #1d75c9); color: white; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; border: 1px solid #fff; cursor: pointer; }
+  .ie-address-bar { flex: 1; background: #fff; border: 1px solid #7f9db9; border-radius: 2px; padding: 3px 8px; font-size: 12px; color: #222; display: flex; align-items: center; justify-content: space-between; }
+  .ie-tabs { background: #d0dfee; padding: 4px 6px 0 6px; display: flex; gap: 4px; border-bottom: 1px solid #9ab4ce; }
+  .ie-tab-btn { padding: 4px 10px; font-size: 11px; background: #e8f1fa; border: 1px solid #9ab4ce; border-bottom: none; border-radius: 4px 4px 0 0; cursor: pointer; color: #222; }
+  #ie-page-msn:checked ~ .app-body .tab-msn, #ie-page-google:checked ~ .app-body .tab-google, #ie-page-robux:checked ~ .app-body .tab-robux { background: #fff; font-weight: bold; }
+  .ie-page { display: none; flex: 1; padding: 16px; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+  #ie-page-msn:checked ~ .app-body .page-msn { display: block; }
+  #ie-page-google:checked ~ .app-body .page-google { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #ie-page-robux:checked ~ .app-body .page-robux { display: flex; flex-direction: column; align-items: center; }
+  #trigger-virus { display: none; }
+  .virus-popups { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 999; background: rgba(180, 0, 0, 0.35); animation: flashRed 0.6s infinite alternate; flex-direction: column; align-items: center; justify-content: center; padding: 15px; }
+  @keyframes flashRed { from { background: rgba(200, 0, 0, 0.25); } to { background: rgba(220, 0, 0, 0.6); } }
+  #trigger-virus:checked ~ .virus-popups { display: flex; }
+  .error-dialog { width: 100%; max-width: 420px; background: #f0f0f0; border: 2px solid #0055ea; border-radius: 6px; box-shadow: 0 12px 30px rgba(0,0,0,0.85); overflow: hidden; color: #000; }
+  .error-title { background: linear-gradient(180deg, #0058e6 0%, #2782ff 100%); color: white; padding: 6px 10px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; }
+  .error-content { padding: 16px; display: flex; gap: 14px; align-items: center; font-size: 13px; }
+  .bsod-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0000aa; color: #ffffff; font-family: 'Courier New', Courier, monospace; padding: 25px; z-index: 1000; flex-direction: column; justify-content: space-between; font-size: 14px; line-height: 1.5; }
+  #trigger-bsod { display: none; }
+  #trigger-bsod:checked ~ .bsod-screen { display: flex; }
+  .notepad-menu { background: #f0f0f0; border-bottom: 1px solid #ccc; padding: 3px 8px; font-size: 12px; display: flex; gap: 14px; }
+  .notepad-area { flex: 1; width: 100%; border: none; padding: 10px; font-family: 'Courier New', monospace; font-size: 14px; resize: none; outline: none; user-select: text; -webkit-user-select: text; }
+  .drive-card { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #d0e0f0; border-radius: 4px; margin: 12px; background: #f8fbff; }
+  .drive-bar { width: 180px; height: 14px; background: #e6e6e6; border: 1px solid #999; border-radius: 2px; overflow: hidden; margin: 4px 0; }
+  .drive-fill { width: 35%; height: 100%; background: linear-gradient(180deg, #52b8f6, #1982d4); }
+  .taskbar { height: 40px; width: 100%; background: linear-gradient(180deg, rgba(30, 75, 125, 0.85) 0%, rgba(15, 45, 85, 0.92) 100%); border-top: 1px solid rgba(255,255,255,0.45); display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 6px; z-index: 25; }
+  .taskbar-left { display: flex; align-items: center; gap: 8px; }
+  .start-orb { width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7ce2ff, #0c5aa6 65%, #062b54); border: 1px solid rgba(255,255,255,0.8); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .pinned-app { width: 34px; height: 32px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; }
+  .tray-clock { color: white; font-size: 11px; text-align: center; line-height: 1.2; }
+  #toggle-start { display: none; }
+  .start-menu { position: absolute; bottom: 40px; left: 0; width: 320px; height: 380px; background: rgba(20, 55, 95, 0.96); border: 1px solid rgba(255,255,255,0.6); border-radius: 6px 6px 0 0; display: none; padding: 10px; color: white; z-index: 30; }
+  #toggle-start:checked ~ .start-menu { display: flex; gap: 10px; }
+  .start-left { flex: 1; background: white; color: #222; border-radius: 4px; padding: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  .start-item { padding: 8px; border-radius: 3px; cursor: pointer; display: block; }
+  .start-right { width: 110px; display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; }
+  .start-right div { padding: 6px; border-radius: 3px; }
+  .lock-btn { display: block; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); text-align: center; padding: 6px; border-radius: 3px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="win7-bg"><div class="swirl swirl-1"></div><div class="swirl swirl-2"></div></div>
+<input type="radio" name="win7-nav" id="nav-lang" class="nav-radio" checked>
+<input type="radio" name="win7-nav" id="nav-install" class="nav-radio">
+<input type="radio" name="win7-nav" id="nav-prep" class="nav-radio">
+<input type="radio" name="win7-nav" id="nav-login" class="nav-radio">
+<input type="radio" name="win7-nav" id="nav-desktop" class="nav-radio">
+
+<div id="screen-lang" class="screen setup-container">
+  <div class="aero-window">
+    <div class="title-bar"><span>Install Windows</span><div class="window-controls"><div class="win-btn">_</div><div class="win-btn">□</div><div class="win-btn close">✕</div></div></div>
+    <div class="setup-inner">
+      <div class="win-flag"><div class="flag-tl"></div><div class="flag-tr"></div><div class="flag-bl"></div><div class="flag-br"></div></div>
+      <div class="win7-title">Windows <span>7</span></div>
+      <div class="form-grid">
+        <label>Language to install:</label><select><option>English</option></select>
+        <label>Time and currency format:</label><select><option>English (United States)</option></select>
+        <label>Keyboard or input method:</label><select><option>US</option></select>
+      </div>
+      <p style="margin-top: 25px; font-size: 12px; text-align: center;">Enter your language and other preferences and click "Next" to continue.</p>
+      <div class="copyright" style="position:absolute; bottom:20px; left:20px;">Copyright © 2009 Microsoft Corporation. All rights reserved.</div>
+      <label for="nav-install" class="classic-btn next-btn">Next</label>
+    </div>
+  </div>
+</div>
+
+<div id="screen-install" class="screen setup-container">
+  <div class="aero-window">
+    <div class="title-bar"><span>Install Windows</span><div class="window-controls"><div class="win-btn">_</div><div class="win-btn">□</div><div class="win-btn close">✕</div></div></div>
+    <div class="setup-inner" style="justify-content: center;">
+      <div class="win-flag"><div class="flag-tl"></div><div class="flag-tr"></div><div class="flag-bl"></div><div class="flag-br"></div></div>
+      <div class="win7-title">Windows <span>7</span></div>
+      <label for="nav-prep" class="install-now-btn"><span>Install now</span><div class="arrow-orb">➔</div></label>
+      <div class="setup-footer-links"><div>What to know before installing Windows</div><div>Repair your computer</div><div class="copyright">Copyright © 2009 Microsoft Corporation. All rights reserved.</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="screen-preparing" class="screen preparing-screen">
+  <div class="prep-center"><div class="win7-spinner"></div><span>Preparing your desktop...</span></div>
+  <label for="nav-login" class="switch-user-btn" style="font-size: 12px;">Continue to Lock Screen ➔</label>
+  <div class="bottom-branding"><div class="win-flag" style="transform: scale(0.65) skew(-8deg, -4deg); margin:0;"><div class="flag-tl"></div><div class="flag-tr"></div><div class="flag-bl"></div><div class="flag-br"></div></div><span><b>Windows 7</b> Home Premium</span></div>
+</div>
+
+<div id="screen-login" class="screen login-screen">
+  <div class="avatar-frame"><div class="daisy-avatar"></div></div>
+  <div class="username-label">User</div>
+  <div class="locked-status">Locked</div>
+  <div class="password-row"><input type="password" class="password-input" placeholder="Password"><label for="nav-desktop" class="arrow-orb">➔</label></div>
+  <label for="nav-lang" class="switch-user-btn">Switch User</label>
+</div>
+
+<div id="screen-desktop" class="screen desktop-screen">
+  <input type="checkbox" id="app-ie" class="app-toggle">
+  <input type="checkbox" id="app-mc" class="app-toggle">
+  <input type="checkbox" id="app-notepad" class="app-toggle">
+  <input type="checkbox" id="app-computer" class="app-toggle">
+  <input type="checkbox" id="toggle-start">
+  <input type="checkbox" id="trigger-virus">
+  <input type="checkbox" id="trigger-bsod">
+
+  <div class="desktop-icons">
+    <label for="app-computer" class="icon-item"><div class="icon-box">💻</div><span>Computer</span></label>
+    <label for="app-ie" class="icon-item"><div class="icon-box">🌐</div><span>Internet Explorer</span></label>
+    <label for="app-mc" class="icon-item"><div class="icon-box" style="background:linear-gradient(180deg, #52a535 35%, #866043 36%);">🟩</div><span>Minecraft 2D</span></label>
+    <label for="app-notepad" class="icon-item"><div class="icon-box">📝</div><span>Notepad</span></label>
+    <label for="nav-lang" class="icon-item"><div class="icon-box">💿</div><span>Reinstall Win7</span></label>
+  </div>
+
+  <div class="app-window win-mc">
+    <div class="title-bar"><span>🟩 Minecraft Classic 2D (v0.0.13a)</span><div class="window-controls"><label for="app-mc" class="win-btn">_</label><div class="win-btn">□</div><label for="app-mc" class="win-btn close">✕</label></div></div>
+    <div class="app-body">
+      <div class="mc-header"><span><strong>MINECRAFT 2D</strong> — Creative Mode</span><span>Tap blocks to build / mine!</span></div>
+      <div class="mc-world"><input type="radio" name="mc-0" id="mc-0-0" class="nav-radio" checked>
+<input type="radio" name="mc-0" id="mc-0-1" class="nav-radio">
+<input type="radio" name="mc-0" id="mc-0-2" class="nav-radio">
+<input type="radio" name="mc-0" id="mc-0-3" class="nav-radio">
+<input type="radio" name="mc-0" id="mc-0-4" class="nav-radio">
+<input type="radio" name="mc-1" id="mc-1-0" class="nav-radio" checked>
+<input type="radio" name="mc-1" id="mc-1-1" class="nav-radio">
+<input type="radio" name="mc-1" id="mc-1-2" class="nav-radio">
+<input type="radio" name="mc-1" id="mc-1-3" class="nav-radio">
+<input type="radio" name="mc-1" id="mc-1-4" class="nav-radio">
+<input type="radio" name="mc-2" id="mc-2-0" class="nav-radio" checked>
+<input type="radio" name="mc-2" id="mc-2-1" class="nav-radio">
+<input type="radio" name="mc-2" id="mc-2-2" class="nav-radio">
+<input type="radio" name="mc-2" id="mc-2-3" class="nav-radio">
+<input type="radio" name="mc-2" id="mc-2-4" class="nav-radio">
+<input type="radio" name="mc-3" id="mc-3-0" class="nav-radio" checked>
+<input type="radio" name="mc-3" id="mc-3-1" class="nav-radio">
+<input type="radio" name="mc-3" id="mc-3-2" class="nav-radio">
+<input type="radio" name="mc-3" id="mc-3-3" class="nav-radio">
+<input type="radio" name="mc-3" id="mc-3-4" class="nav-radio">
+<input type="radio" name="mc-4" id="mc-4-0" class="nav-radio" checked>
+<input type="radio" name="mc-4" id="mc-4-1" class="nav-radio">
+<input type="radio" name="mc-4" id="mc-4-2" class="nav-radio">
+<input type="radio" name="mc-4" id="mc-4-3" class="nav-radio">
+<input type="radio" name="mc-4" id="mc-4-4" class="nav-radio">
+<input type="radio" name="mc-5" id="mc-5-0" class="nav-radio" checked>
+<input type="radio" name="mc-5" id="mc-5-1" class="nav-radio">
+<input type="radio" name="mc-5" id="mc-5-2" class="nav-radio">
+<input type="radio" name="mc-5" id="mc-5-3" class="nav-radio">
+<input type="radio" name="mc-5" id="mc-5-4" class="nav-radio">
+<input type="radio" name="mc-6" id="mc-6-0" class="nav-radio" checked>
+<input type="radio" name="mc-6" id="mc-6-1" class="nav-radio">
+<input type="radio" name="mc-6" id="mc-6-2" class="nav-radio">
+<input type="radio" name="mc-6" id="mc-6-3" class="nav-radio">
+<input type="radio" name="mc-6" id="mc-6-4" class="nav-radio">
+<input type="radio" name="mc-7" id="mc-7-0" class="nav-radio" checked>
+<input type="radio" name="mc-7" id="mc-7-1" class="nav-radio">
+<input type="radio" name="mc-7" id="mc-7-2" class="nav-radio">
+<input type="radio" name="mc-7" id="mc-7-3" class="nav-radio">
+<input type="radio" name="mc-7" id="mc-7-4" class="nav-radio">
+<input type="radio" name="mc-8" id="mc-8-0" class="nav-radio" checked>
+<input type="radio" name="mc-8" id="mc-8-1" class="nav-radio">
+<input type="radio" name="mc-8" id="mc-8-2" class="nav-radio">
+<input type="radio" name="mc-8" id="mc-8-3" class="nav-radio">
+<input type="radio" name="mc-8" id="mc-8-4" class="nav-radio">
+<input type="radio" name="mc-9" id="mc-9-0" class="nav-radio" checked>
+<input type="radio" name="mc-9" id="mc-9-1" class="nav-radio">
+<input type="radio" name="mc-9" id="mc-9-2" class="nav-radio">
+<input type="radio" name="mc-9" id="mc-9-3" class="nav-radio">
+<input type="radio" name="mc-9" id="mc-9-4" class="nav-radio">
+<input type="radio" name="mc-10" id="mc-10-0" class="nav-radio">
+<input type="radio" name="mc-10" id="mc-10-1" class="nav-radio">
+<input type="radio" name="mc-10" id="mc-10-2" class="nav-radio">
+<input type="radio" name="mc-10" id="mc-10-3" class="nav-radio">
+<input type="radio" name="mc-10" id="mc-10-4" class="nav-radio" checked>
+<input type="radio" name="mc-11" id="mc-11-0" class="nav-radio">
+<input type="radio" name="mc-11" id="mc-11-1" class="nav-radio">
+<input type="radio" name="mc-11" id="mc-11-2" class="nav-radio">
+<input type="radio" name="mc-11" id="mc-11-3" class="nav-radio">
+<input type="radio" name="mc-11" id="mc-11-4" class="nav-radio" checked>
+<input type="radio" name="mc-12" id="mc-12-0" class="nav-radio">
+<input type="radio" name="mc-12" id="mc-12-1" class="nav-radio">
+<input type="radio" name="mc-12" id="mc-12-2" class="nav-radio">
+<input type="radio" name="mc-12" id="mc-12-3" class="nav-radio">
+<input type="radio" name="mc-12" id="mc-12-4" class="nav-radio" checked>
+<input type="radio" name="mc-13" id="mc-13-0" class="nav-radio" checked>
+<input type="radio" name="mc-13" id="mc-13-1" class="nav-radio">
+<input type="radio" name="mc-13" id="mc-13-2" class="nav-radio">
+<input type="radio" name="mc-13" id="mc-13-3" class="nav-radio">
+<input type="radio" name="mc-13" id="mc-13-4" class="nav-radio">
+<input type="radio" name="mc-14" id="mc-14-0" class="nav-radio" checked>
+<input type="radio" name="mc-14" id="mc-14-1" class="nav-radio">
+<input type="radio" name="mc-14" id="mc-14-2" class="nav-radio">
+<input type="radio" name="mc-14" id="mc-14-3" class="nav-radio">
+<input type="radio" name="mc-14" id="mc-14-4" class="nav-radio">
+<input type="radio" name="mc-15" id="mc-15-0" class="nav-radio" checked>
+<input type="radio" name="mc-15" id="mc-15-1" class="nav-radio">
+<input type="radio" name="mc-15" id="mc-15-2" class="nav-radio">
+<input type="radio" name="mc-15" id="mc-15-3" class="nav-radio">
+<input type="radio" name="mc-15" id="mc-15-4" class="nav-radio">
+<input type="radio" name="mc-16" id="mc-16-0" class="nav-radio" checked>
+<input type="radio" name="mc-16" id="mc-16-1" class="nav-radio">
+<input type="radio" name="mc-16" id="mc-16-2" class="nav-radio">
+<input type="radio" name="mc-16" id="mc-16-3" class="nav-radio">
+<input type="radio" name="mc-16" id="mc-16-4" class="nav-radio">
+<input type="radio" name="mc-17" id="mc-17-0" class="nav-radio" checked>
+<input type="radio" name="mc-17" id="mc-17-1" class="nav-radio">
+<input type="radio" name="mc-17" id="mc-17-2" class="nav-radio">
+<input type="radio" name="mc-17" id="mc-17-3" class="nav-radio">
+<input type="radio" name="mc-17" id="mc-17-4" class="nav-radio">
+<input type="radio" name="mc-18" id="mc-18-0" class="nav-radio" checked>
+<input type="radio" name="mc-18" id="mc-18-1" class="nav-radio">
+<input type="radio" name="mc-18" id="mc-18-2" class="nav-radio">
+<input type="radio" name="mc-18" id="mc-18-3" class="nav-radio">
+<input type="radio" name="mc-18" id="mc-18-4" class="nav-radio">
+<input type="radio" name="mc-19" id="mc-19-0" class="nav-radio">
+<input type="radio" name="mc-19" id="mc-19-1" class="nav-radio">
+<input type="radio" name="mc-19" id="mc-19-2" class="nav-radio">
+<input type="radio" name="mc-19" id="mc-19-3" class="nav-radio">
+<input type="radio" name="mc-19" id="mc-19-4" class="nav-radio" checked>
+<input type="radio" name="mc-20" id="mc-20-0" class="nav-radio" checked>
+<input type="radio" name="mc-20" id="mc-20-1" class="nav-radio">
+<input type="radio" name="mc-20" id="mc-20-2" class="nav-radio">
+<input type="radio" name="mc-20" id="mc-20-3" class="nav-radio">
+<input type="radio" name="mc-20" id="mc-20-4" class="nav-radio">
+<input type="radio" name="mc-21" id="mc-21-0" class="nav-radio" checked>
+<input type="radio" name="mc-21" id="mc-21-1" class="nav-radio">
+<input type="radio" name="mc-21" id="mc-21-2" class="nav-radio">
+<input type="radio" name="mc-21" id="mc-21-3" class="nav-radio">
+<input type="radio" name="mc-21" id="mc-21-4" class="nav-radio">
+<input type="radio" name="mc-22" id="mc-22-0" class="nav-radio" checked>
+<input type="radio" name="mc-22" id="mc-22-1" class="nav-radio">
+<input type="radio" name="mc-22" id="mc-22-2" class="nav-radio">
+<input type="radio" name="mc-22" id="mc-22-3" class="nav-radio">
+<input type="radio" name="mc-22" id="mc-22-4" class="nav-radio">
+<input type="radio" name="mc-23" id="mc-23-0" class="nav-radio" checked>
+<input type="radio" name="mc-23" id="mc-23-1" class="nav-radio">
+<input type="radio" name="mc-23" id="mc-23-2" class="nav-radio">
+<input type="radio" name="mc-23" id="mc-23-3" class="nav-radio">
+<input type="radio" name="mc-23" id="mc-23-4" class="nav-radio">
+<input type="radio" name="mc-24" id="mc-24-0" class="nav-radio">
+<input type="radio" name="mc-24" id="mc-24-1" class="nav-radio" checked>
+<input type="radio" name="mc-24" id="mc-24-2" class="nav-radio">
+<input type="radio" name="mc-24" id="mc-24-3" class="nav-radio">
+<input type="radio" name="mc-24" id="mc-24-4" class="nav-radio">
+<input type="radio" name="mc-25" id="mc-25-0" class="nav-radio">
+<input type="radio" name="mc-25" id="mc-25-1" class="nav-radio" checked>
+<input type="radio" name="mc-25" id="mc-25-2" class="nav-radio">
+<input type="radio" name="mc-25" id="mc-25-3" class="nav-radio">
+<input type="radio" name="mc-25" id="mc-25-4" class="nav-radio">
+<input type="radio" name="mc-26" id="mc-26-0" class="nav-radio">
+<input type="radio" name="mc-26" id="mc-26-1" class="nav-radio" checked>
+<input type="radio" name="mc-26" id="mc-26-2" class="nav-radio">
+<input type="radio" name="mc-26" id="mc-26-3" class="nav-radio">
+<input type="radio" name="mc-26" id="mc-26-4" class="nav-radio">
+<input type="radio" name="mc-27" id="mc-27-0" class="nav-radio">
+<input type="radio" name="mc-27" id="mc-27-1" class="nav-radio" checked>
+<input type="radio" name="mc-27" id="mc-27-2" class="nav-radio">
+<input type="radio" name="mc-27" id="mc-27-3" class="nav-radio">
+<input type="radio" name="mc-27" id="mc-27-4" class="nav-radio">
+<input type="radio" name="mc-28" id="mc-28-0" class="nav-radio">
+<input type="radio" name="mc-28" id="mc-28-1" class="nav-radio" checked>
+<input type="radio" name="mc-28" id="mc-28-2" class="nav-radio">
+<input type="radio" name="mc-28" id="mc-28-3" class="nav-radio">
+<input type="radio" name="mc-28" id="mc-28-4" class="nav-radio">
+<input type="radio" name="mc-29" id="mc-29-0" class="nav-radio">
+<input type="radio" name="mc-29" id="mc-29-1" class="nav-radio" checked>
+<input type="radio" name="mc-29" id="mc-29-2" class="nav-radio">
+<input type="radio" name="mc-29" id="mc-29-3" class="nav-radio">
+<input type="radio" name="mc-29" id="mc-29-4" class="nav-radio">
+<input type="radio" name="mc-30" id="mc-30-0" class="nav-radio">
+<input type="radio" name="mc-30" id="mc-30-1" class="nav-radio" checked>
+<input type="radio" name="mc-30" id="mc-30-2" class="nav-radio">
+<input type="radio" name="mc-30" id="mc-30-3" class="nav-radio">
+<input type="radio" name="mc-30" id="mc-30-4" class="nav-radio">
+<input type="radio" name="mc-31" id="mc-31-0" class="nav-radio">
+<input type="radio" name="mc-31" id="mc-31-1" class="nav-radio" checked>
+<input type="radio" name="mc-31" id="mc-31-2" class="nav-radio">
+<input type="radio" name="mc-31" id="mc-31-3" class="nav-radio">
+<input type="radio" name="mc-31" id="mc-31-4" class="nav-radio">
+<input type="radio" name="mc-32" id="mc-32-0" class="nav-radio">
+<input type="radio" name="mc-32" id="mc-32-1" class="nav-radio">
+<input type="radio" name="mc-32" id="mc-32-2" class="nav-radio" checked>
+<input type="radio" name="mc-32" id="mc-32-3" class="nav-radio">
+<input type="radio" name="mc-32" id="mc-32-4" class="nav-radio">
+<input type="radio" name="mc-33" id="mc-33-0" class="nav-radio">
+<input type="radio" name="mc-33" id="mc-33-1" class="nav-radio">
+<input type="radio" name="mc-33" id="mc-33-2" class="nav-radio" checked>
+<input type="radio" name="mc-33" id="mc-33-3" class="nav-radio">
+<input type="radio" name="mc-33" id="mc-33-4" class="nav-radio">
+<input type="radio" name="mc-34" id="mc-34-0" class="nav-radio">
+<input type="radio" name="mc-34" id="mc-34-1" class="nav-radio">
+<input type="radio" name="mc-34" id="mc-34-2" class="nav-radio" checked>
+<input type="radio" name="mc-34" id="mc-34-3" class="nav-radio">
+<input type="radio" name="mc-34" id="mc-34-4" class="nav-radio">
+<input type="radio" name="mc-35" id="mc-35-0" class="nav-radio">
+<input type="radio" name="mc-35" id="mc-35-1" class="nav-radio">
+<input type="radio" name="mc-35" id="mc-35-2" class="nav-radio" checked>
+<input type="radio" name="mc-35" id="mc-35-3" class="nav-radio">
+<input type="radio" name="mc-35" id="mc-35-4" class="nav-radio">
+<input type="radio" name="mc-36" id="mc-36-0" class="nav-radio">
+<input type="radio" name="mc-36" id="mc-36-1" class="nav-radio">
+<input type="radio" name="mc-36" id="mc-36-2" class="nav-radio" checked>
+<input type="radio" name="mc-36" id="mc-36-3" class="nav-radio">
+<input type="radio" name="mc-36" id="mc-36-4" class="nav-radio">
+<input type="radio" name="mc-37" id="mc-37-0" class="nav-radio">
+<input type="radio" name="mc-37" id="mc-37-1" class="nav-radio">
+<input type="radio" name="mc-37" id="mc-37-2" class="nav-radio" checked>
+<input type="radio" name="mc-37" id="mc-37-3" class="nav-radio">
+<input type="radio" name="mc-37" id="mc-37-4" class="nav-radio">
+<input type="radio" name="mc-38" id="mc-38-0" class="nav-radio">
+<input type="radio" name="mc-38" id="mc-38-1" class="nav-radio">
+<input type="radio" name="mc-38" id="mc-38-2" class="nav-radio" checked>
+<input type="radio" name="mc-38" id="mc-38-3" class="nav-radio">
+<input type="radio" name="mc-38" id="mc-38-4" class="nav-radio">
+<input type="radio" name="mc-39" id="mc-39-0" class="nav-radio">
+<input type="radio" name="mc-39" id="mc-39-1" class="nav-radio">
+<input type="radio" name="mc-39" id="mc-39-2" class="nav-radio" checked>
+<input type="radio" name="mc-39" id="mc-39-3" class="nav-radio">
+<input type="radio" name="mc-39" id="mc-39-4" class="nav-radio">
+<input type="radio" name="mc-40" id="mc-40-0" class="nav-radio">
+<input type="radio" name="mc-40" id="mc-40-1" class="nav-radio">
+<input type="radio" name="mc-40" id="mc-40-2" class="nav-radio">
+<input type="radio" name="mc-40" id="mc-40-3" class="nav-radio" checked>
+<input type="radio" name="mc-40" id="mc-40-4" class="nav-radio">
+<input type="radio" name="mc-41" id="mc-41-0" class="nav-radio">
+<input type="radio" name="mc-41" id="mc-41-1" class="nav-radio">
+<input type="radio" name="mc-41" id="mc-41-2" class="nav-radio">
+<input type="radio" name="mc-41" id="mc-41-3" class="nav-radio" checked>
+<input type="radio" name="mc-41" id="mc-41-4" class="nav-radio">
+<input type="radio" name="mc-42" id="mc-42-0" class="nav-radio">
+<input type="radio" name="mc-42" id="mc-42-1" class="nav-radio">
+<input type="radio" name="mc-42" id="mc-42-2" class="nav-radio">
+<input type="radio" name="mc-42" id="mc-42-3" class="nav-radio" checked>
+<input type="radio" name="mc-42" id="mc-42-4" class="nav-radio">
+<input type="radio" name="mc-43" id="mc-43-0" class="nav-radio">
+<input type="radio" name="mc-43" id="mc-43-1" class="nav-radio">
+<input type="radio" name="mc-43" id="mc-43-2" class="nav-radio">
+<input type="radio" name="mc-43" id="mc-43-3" class="nav-radio" checked>
+<input type="radio" name="mc-43" id="mc-43-4" class="nav-radio">
+<input type="radio" name="mc-44" id="mc-44-0" class="nav-radio">
+<input type="radio" name="mc-44" id="mc-44-1" class="nav-radio">
+<input type="radio" name="mc-44" id="mc-44-2" class="nav-radio">
+<input type="radio" name="mc-44" id="mc-44-3" class="nav-radio" checked>
+<input type="radio" name="mc-44" id="mc-44-4" class="nav-radio">
+<input type="radio" name="mc-45" id="mc-45-0" class="nav-radio">
+<input type="radio" name="mc-45" id="mc-45-1" class="nav-radio">
+<input type="radio" name="mc-45" id="mc-45-2" class="nav-radio">
+<input type="radio" name="mc-45" id="mc-45-3" class="nav-radio" checked>
+<input type="radio" name="mc-45" id="mc-45-4" class="nav-radio">
+<input type="radio" name="mc-46" id="mc-46-0" class="nav-radio">
+<input type="radio" name="mc-46" id="mc-46-1" class="nav-radio">
+<input type="radio" name="mc-46" id="mc-46-2" class="nav-radio">
+<input type="radio" name="mc-46" id="mc-46-3" class="nav-radio" checked>
+<input type="radio" name="mc-46" id="mc-46-4" class="nav-radio">
+<input type="radio" name="mc-47" id="mc-47-0" class="nav-radio">
+<input type="radio" name="mc-47" id="mc-47-1" class="nav-radio">
+<input type="radio" name="mc-47" id="mc-47-2" class="nav-radio">
+<input type="radio" name="mc-47" id="mc-47-3" class="nav-radio" checked>
+<input type="radio" name="mc-47" id="mc-47-4" class="nav-radio"><div class="mc-grid"><div class="mc-slot"><label for="mc-0-0" class="mc-cell blk-sky mc-lbl-0-0"></label><label for="mc-0-1" class="mc-cell blk-grass mc-lbl-0-1"></label><label for="mc-0-2" class="mc-cell blk-dirt mc-lbl-0-2"></label><label for="mc-0-3" class="mc-cell blk-stone mc-lbl-0-3"></label><label for="mc-0-4" class="mc-cell blk-wood mc-lbl-0-4"></label></div>
+<div class="mc-slot"><label for="mc-1-0" class="mc-cell blk-sky mc-lbl-1-0"></label><label for="mc-1-1" class="mc-cell blk-grass mc-lbl-1-1"></label><label for="mc-1-2" class="mc-cell blk-dirt mc-lbl-1-2"></label><label for="mc-1-3" class="mc-cell blk-stone mc-lbl-1-3"></label><label for="mc-1-4" class="mc-cell blk-wood mc-lbl-1-4"></label></div>
+<div class="mc-slot"><label for="mc-2-0" class="mc-cell blk-sky mc-lbl-2-0"></label><label for="mc-2-1" class="mc-cell blk-grass mc-lbl-2-1"></label><label for="mc-2-2" class="mc-cell blk-dirt mc-lbl-2-2"></label><label for="mc-2-3" class="mc-cell blk-stone mc-lbl-2-3"></label><label for="mc-2-4" class="mc-cell blk-wood mc-lbl-2-4"></label></div>
+<div class="mc-slot"><label for="mc-3-0" class="mc-cell blk-sky mc-lbl-3-0"></label><label for="mc-3-1" class="mc-cell blk-grass mc-lbl-3-1"></label><label for="mc-3-2" class="mc-cell blk-dirt mc-lbl-3-2"></label><label for="mc-3-3" class="mc-cell blk-stone mc-lbl-3-3"></label><label for="mc-3-4" class="mc-cell blk-wood mc-lbl-3-4"></label></div>
+<div class="mc-slot"><label for="mc-4-0" class="mc-cell blk-sky mc-lbl-4-0"></label><label for="mc-4-1" class="mc-cell blk-grass mc-lbl-4-1"></label><label for="mc-4-2" class="mc-cell blk-dirt mc-lbl-4-2"></label><label for="mc-4-3" class="mc-cell blk-stone mc-lbl-4-3"></label><label for="mc-4-4" class="mc-cell blk-wood mc-lbl-4-4"></label></div>
+<div class="mc-slot"><label for="mc-5-0" class="mc-cell blk-sky mc-lbl-5-0"></label><label for="mc-5-1" class="mc-cell blk-grass mc-lbl-5-1"></label><label for="mc-5-2" class="mc-cell blk-dirt mc-lbl-5-2"></label><label for="mc-5-3" class="mc-cell blk-stone mc-lbl-5-3"></label><label for="mc-5-4" class="mc-cell blk-wood mc-lbl-5-4"></label></div>
+<div class="mc-slot"><label for="mc-6-0" class="mc-cell blk-sky mc-lbl-6-0"></label><label for="mc-6-1" class="mc-cell blk-grass mc-lbl-6-1"></label><label for="mc-6-2" class="mc-cell blk-dirt mc-lbl-6-2"></label><label for="mc-6-3" class="mc-cell blk-stone mc-lbl-6-3"></label><label for="mc-6-4" class="mc-cell blk-wood mc-lbl-6-4"></label></div>
+<div class="mc-slot"><label for="mc-7-0" class="mc-cell blk-sky mc-lbl-7-0"></label><label for="mc-7-1" class="mc-cell blk-grass mc-lbl-7-1"></label><label for="mc-7-2" class="mc-cell blk-dirt mc-lbl-7-2"></label><label for="mc-7-3" class="mc-cell blk-stone mc-lbl-7-3"></label><label for="mc-7-4" class="mc-cell blk-wood mc-lbl-7-4"></label></div>
+<div class="mc-slot"><label for="mc-8-0" class="mc-cell blk-sky mc-lbl-8-0"></label><label for="mc-8-1" class="mc-cell blk-grass mc-lbl-8-1"></label><label for="mc-8-2" class="mc-cell blk-dirt mc-lbl-8-2"></label><label for="mc-8-3" class="mc-cell blk-stone mc-lbl-8-3"></label><label for="mc-8-4" class="mc-cell blk-wood mc-lbl-8-4"></label></div>
+<div class="mc-slot"><label for="mc-9-0" class="mc-cell blk-sky mc-lbl-9-0"></label><label for="mc-9-1" class="mc-cell blk-grass mc-lbl-9-1"></label><label for="mc-9-2" class="mc-cell blk-dirt mc-lbl-9-2"></label><label for="mc-9-3" class="mc-cell blk-stone mc-lbl-9-3"></label><label for="mc-9-4" class="mc-cell blk-wood mc-lbl-9-4"></label></div>
+<div class="mc-slot"><label for="mc-10-0" class="mc-cell blk-sky mc-lbl-10-0"></label><label for="mc-10-1" class="mc-cell blk-grass mc-lbl-10-1"></label><label for="mc-10-2" class="mc-cell blk-dirt mc-lbl-10-2"></label><label for="mc-10-3" class="mc-cell blk-stone mc-lbl-10-3"></label><label for="mc-10-4" class="mc-cell blk-wood mc-lbl-10-4"></label></div>
+<div class="mc-slot"><label for="mc-11-0" class="mc-cell blk-sky mc-lbl-11-0"></label><label for="mc-11-1" class="mc-cell blk-grass mc-lbl-11-1"></label><label for="mc-11-2" class="mc-cell blk-dirt mc-lbl-11-2"></label><label for="mc-11-3" class="mc-cell blk-stone mc-lbl-11-3"></label><label for="mc-11-4" class="mc-cell blk-wood mc-lbl-11-4"></label></div>
+<div class="mc-slot"><label for="mc-12-0" class="mc-cell blk-sky mc-lbl-12-0"></label><label for="mc-12-1" class="mc-cell blk-grass mc-lbl-12-1"></label><label for="mc-12-2" class="mc-cell blk-dirt mc-lbl-12-2"></label><label for="mc-12-3" class="mc-cell blk-stone mc-lbl-12-3"></label><label for="mc-12-4" class="mc-cell blk-wood mc-lbl-12-4"></label></div>
+<div class="mc-slot"><label for="mc-13-0" class="mc-cell blk-sky mc-lbl-13-0"></label><label for="mc-13-1" class="mc-cell blk-grass mc-lbl-13-1"></label><label for="mc-13-2" class="mc-cell blk-dirt mc-lbl-13-2"></label><label for="mc-13-3" class="mc-cell blk-stone mc-lbl-13-3"></label><label for="mc-13-4" class="mc-cell blk-wood mc-lbl-13-4"></label></div>
+<div class="mc-slot"><label for="mc-14-0" class="mc-cell blk-sky mc-lbl-14-0"></label><label for="mc-14-1" class="mc-cell blk-grass mc-lbl-14-1"></label><label for="mc-14-2" class="mc-cell blk-dirt mc-lbl-14-2"></label><label for="mc-14-3" class="mc-cell blk-stone mc-lbl-14-3"></label><label for="mc-14-4" class="mc-cell blk-wood mc-lbl-14-4"></label></div>
+<div class="mc-slot"><label for="mc-15-0" class="mc-cell blk-sky mc-lbl-15-0"></label><label for="mc-15-1" class="mc-cell blk-grass mc-lbl-15-1"></label><label for="mc-15-2" class="mc-cell blk-dirt mc-lbl-15-2"></label><label for="mc-15-3" class="mc-cell blk-stone mc-lbl-15-3"></label><label for="mc-15-4" class="mc-cell blk-wood mc-lbl-15-4"></label></div>
+<div class="mc-slot"><label for="mc-16-0" class="mc-cell blk-sky mc-lbl-16-0"></label><label for="mc-16-1" class="mc-cell blk-grass mc-lbl-16-1"></label><label for="mc-16-2" class="mc-cell blk-dirt mc-lbl-16-2"></label><label for="mc-16-3" class="mc-cell blk-stone mc-lbl-16-3"></label><label for="mc-16-4" class="mc-cell blk-wood mc-lbl-16-4"></label></div>
+<div class="mc-slot"><label for="mc-17-0" class="mc-cell blk-sky mc-lbl-17-0"></label><label for="mc-17-1" class="mc-cell blk-grass mc-lbl-17-1"></label><label for="mc-17-2" class="mc-cell blk-dirt mc-lbl-17-2"></label><label for="mc-17-3" class="mc-cell blk-stone mc-lbl-17-3"></label><label for="mc-17-4" class="mc-cell blk-wood mc-lbl-17-4"></label></div>
+<div class="mc-slot"><label for="mc-18-0" class="mc-cell blk-sky mc-lbl-18-0"></label><label for="mc-18-1" class="mc-cell blk-grass mc-lbl-18-1"></label><label for="mc-18-2" class="mc-cell blk-dirt mc-lbl-18-2"></label><label for="mc-18-3" class="mc-cell blk-stone mc-lbl-18-3"></label><label for="mc-18-4" class="mc-cell blk-wood mc-lbl-18-4"></label></div>
+<div class="mc-slot"><label for="mc-19-0" class="mc-cell blk-sky mc-lbl-19-0"></label><label for="mc-19-1" class="mc-cell blk-grass mc-lbl-19-1"></label><label for="mc-19-2" class="mc-cell blk-dirt mc-lbl-19-2"></label><label for="mc-19-3" class="mc-cell blk-stone mc-lbl-19-3"></label><label for="mc-19-4" class="mc-cell blk-wood mc-lbl-19-4"></label></div>
+<div class="mc-slot"><label for="mc-20-0" class="mc-cell blk-sky mc-lbl-20-0"></label><label for="mc-20-1" class="mc-cell blk-grass mc-lbl-20-1"></label><label for="mc-20-2" class="mc-cell blk-dirt mc-lbl-20-2"></label><label for="mc-20-3" class="mc-cell blk-stone mc-lbl-20-3"></label><label for="mc-20-4" class="mc-cell blk-wood mc-lbl-20-4"></label></div>
+<div class="mc-slot"><label for="mc-21-0" class="mc-cell blk-sky mc-lbl-21-0"></label><label for="mc-21-1" class="mc-cell blk-grass mc-lbl-21-1"></label><label for="mc-21-2" class="mc-cell blk-dirt mc-lbl-21-2"></label><label for="mc-21-3" class="mc-cell blk-stone mc-lbl-21-3"></label><label for="mc-21-4" class="mc-cell blk-wood mc-lbl-21-4"></label></div>
+<div class="mc-slot"><label for="mc-22-0" class="mc-cell blk-sky mc-lbl-22-0"></label><label for="mc-22-1" class="mc-cell blk-grass mc-lbl-22-1"></label><label for="mc-22-2" class="mc-cell blk-dirt mc-lbl-22-2"></label><label for="mc-22-3" class="mc-cell blk-stone mc-lbl-22-3"></label><label for="mc-22-4" class="mc-cell blk-wood mc-lbl-22-4"></label></div>
+<div class="mc-slot"><label for="mc-23-0" class="mc-cell blk-sky mc-lbl-23-0"></label><label for="mc-23-1" class="mc-cell blk-grass mc-lbl-23-1"></label><label for="mc-23-2" class="mc-cell blk-dirt mc-lbl-23-2"></label><label for="mc-23-3" class="mc-cell blk-stone mc-lbl-23-3"></label><label for="mc-23-4" class="mc-cell blk-wood mc-lbl-23-4"></label></div>
+<div class="mc-slot"><label for="mc-24-0" class="mc-cell blk-sky mc-lbl-24-0"></label><label for="mc-24-1" class="mc-cell blk-grass mc-lbl-24-1"></label><label for="mc-24-2" class="mc-cell blk-dirt mc-lbl-24-2"></label><label for="mc-24-3" class="mc-cell blk-stone mc-lbl-24-3"></label><label for="mc-24-4" class="mc-cell blk-wood mc-lbl-24-4"></label></div>
+<div class="mc-slot"><label for="mc-25-0" class="mc-cell blk-sky mc-lbl-25-0"></label><label for="mc-25-1" class="mc-cell blk-grass mc-lbl-25-1"></label><label for="mc-25-2" class="mc-cell blk-dirt mc-lbl-25-2"></label><label for="mc-25-3" class="mc-cell blk-stone mc-lbl-25-3"></label><label for="mc-25-4" class="mc-cell blk-wood mc-lbl-25-4"></label></div>
+<div class="mc-slot"><label for="mc-26-0" class="mc-cell blk-sky mc-lbl-26-0"></label><label for="mc-26-1" class="mc-cell blk-grass mc-lbl-26-1"></label><label for="mc-26-2" class="mc-cell blk-dirt mc-lbl-26-2"></label><label for="mc-26-3" class="mc-cell blk-stone mc-lbl-26-3"></label><label for="mc-26-4" class="mc-cell blk-wood mc-lbl-26-4"></label></div>
+<div class="mc-slot"><label for="mc-27-0" class="mc-cell blk-sky mc-lbl-27-0"></label><label for="mc-27-1" class="mc-cell blk-grass mc-lbl-27-1"></label><label for="mc-27-2" class="mc-cell blk-dirt mc-lbl-27-2"></label><label for="mc-27-3" class="mc-cell blk-stone mc-lbl-27-3"></label><label for="mc-27-4" class="mc-cell blk-wood mc-lbl-27-4"></label></div>
+<div class="mc-slot"><label for="mc-28-0" class="mc-cell blk-sky mc-lbl-28-0"></label><label for="mc-28-1" class="mc-cell blk-grass mc-lbl-28-1"></label><label for="mc-28-2" class="mc-cell blk-dirt mc-lbl-28-2"></label><label for="mc-28-3" class="mc-cell blk-stone mc-lbl-28-3"></label><label for="mc-28-4" class="mc-cell blk-wood mc-lbl-28-4"></label></div>
+<div class="mc-slot"><label for="mc-29-0" class="mc-cell blk-sky mc-lbl-29-0"></label><label for="mc-29-1" class="mc-cell blk-grass mc-lbl-29-1"></label><label for="mc-29-2" class="mc-cell blk-dirt mc-lbl-29-2"></label><label for="mc-29-3" class="mc-cell blk-stone mc-lbl-29-3"></label><label for="mc-29-4" class="mc-cell blk-wood mc-lbl-29-4"></label></div>
+<div class="mc-slot"><label for="mc-30-0" class="mc-cell blk-sky mc-lbl-30-0"></label><label for="mc-30-1" class="mc-cell blk-grass mc-lbl-30-1"></label><label for="mc-30-2" class="mc-cell blk-dirt mc-lbl-30-2"></label><label for="mc-30-3" class="mc-cell blk-stone mc-lbl-30-3"></label><label for="mc-30-4" class="mc-cell blk-wood mc-lbl-30-4"></label></div>
+<div class="mc-slot"><label for="mc-31-0" class="mc-cell blk-sky mc-lbl-31-0"></label><label for="mc-31-1" class="mc-cell blk-grass mc-lbl-31-1"></label><label for="mc-31-2" class="mc-cell blk-dirt mc-lbl-31-2"></label><label for="mc-31-3" class="mc-cell blk-stone mc-lbl-31-3"></label><label for="mc-31-4" class="mc-cell blk-wood mc-lbl-31-4"></label></div>
+<div class="mc-slot"><label for="mc-32-0" class="mc-cell blk-sky mc-lbl-32-0"></label><label for="mc-32-1" class="mc-cell blk-grass mc-lbl-32-1"></label><label for="mc-32-2" class="mc-cell blk-dirt mc-lbl-32-2"></label><label for="mc-32-3" class="mc-cell blk-stone mc-lbl-32-3"></label><label for="mc-32-4" class="mc-cell blk-wood mc-lbl-32-4"></label></div>
+<div class="mc-slot"><label for="mc-33-0" class="mc-cell blk-sky mc-lbl-33-0"></label><label for="mc-33-1" class="mc-cell blk-grass mc-lbl-33-1"></label><label for="mc-33-2" class="mc-cell blk-dirt mc-lbl-33-2"></label><label for="mc-33-3" class="mc-cell blk-stone mc-lbl-33-3"></label><label for="mc-33-4" class="mc-cell blk-wood mc-lbl-33-4"></label></div>
+<div class="mc-slot"><label for="mc-34-0" class="mc-cell blk-sky mc-lbl-34-0"></label><label for="mc-34-1" class="mc-cell blk-grass mc-lbl-34-1"></label><label for="mc-34-2" class="mc-cell blk-dirt mc-lbl-34-2"></label><label for="mc-34-3" class="mc-cell blk-stone mc-lbl-34-3"></label><label for="mc-34-4" class="mc-cell blk-wood mc-lbl-34-4"></label></div>
+<div class="mc-slot"><label for="mc-35-0" class="mc-cell blk-sky mc-lbl-35-0"></label><label for="mc-35-1" class="mc-cell blk-grass mc-lbl-35-1"></label><label for="mc-35-2" class="mc-cell blk-dirt mc-lbl-35-2"></label><label for="mc-35-3" class="mc-cell blk-stone mc-lbl-35-3"></label><label for="mc-35-4" class="mc-cell blk-wood mc-lbl-35-4"></label></div>
+<div class="mc-slot"><label for="mc-36-0" class="mc-cell blk-sky mc-lbl-36-0"></label><label for="mc-36-1" class="mc-cell blk-grass mc-lbl-36-1"></label><label for="mc-36-2" class="mc-cell blk-dirt mc-lbl-36-2"></label><label for="mc-36-3" class="mc-cell blk-stone mc-lbl-36-3"></label><label for="mc-36-4" class="mc-cell blk-wood mc-lbl-36-4"></label></div>
+<div class="mc-slot"><label for="mc-37-0" class="mc-cell blk-sky mc-lbl-37-0"></label><label for="mc-37-1" class="mc-cell blk-grass mc-lbl-37-1"></label><label for="mc-37-2" class="mc-cell blk-dirt mc-lbl-37-2"></label><label for="mc-37-3" class="mc-cell blk-stone mc-lbl-37-3"></label><label for="mc-37-4" class="mc-cell blk-wood mc-lbl-37-4"></label></div>
+<div class="mc-slot"><label for="mc-38-0" class="mc-cell blk-sky mc-lbl-38-0"></label><label for="mc-38-1" class="mc-cell blk-grass mc-lbl-38-1"></label><label for="mc-38-2" class="mc-cell blk-dirt mc-lbl-38-2"></label><label for="mc-38-3" class="mc-cell blk-stone mc-lbl-38-3"></label><label for="mc-38-4" class="mc-cell blk-wood mc-lbl-38-4"></label></div>
+<div class="mc-slot"><label for="mc-39-0" class="mc-cell blk-sky mc-lbl-39-0"></label><label for="mc-39-1" class="mc-cell blk-grass mc-lbl-39-1"></label><label for="mc-39-2" class="mc-cell blk-dirt mc-lbl-39-2"></label><label for="mc-39-3" class="mc-cell blk-stone mc-lbl-39-3"></label><label for="mc-39-4" class="mc-cell blk-wood mc-lbl-39-4"></label></div>
+<div class="mc-slot"><label for="mc-40-0" class="mc-cell blk-sky mc-lbl-40-0"></label><label for="mc-40-1" class="mc-cell blk-grass mc-lbl-40-1"></label><label for="mc-40-2" class="mc-cell blk-dirt mc-lbl-40-2"></label><label for="mc-40-3" class="mc-cell blk-stone mc-lbl-40-3"></label><label for="mc-40-4" class="mc-cell blk-wood mc-lbl-40-4"></label></div>
+<div class="mc-slot"><label for="mc-41-0" class="mc-cell blk-sky mc-lbl-41-0"></label><label for="mc-41-1" class="mc-cell blk-grass mc-lbl-41-1"></label><label for="mc-41-2" class="mc-cell blk-dirt mc-lbl-41-2"></label><label for="mc-41-3" class="mc-cell blk-stone mc-lbl-41-3"></label><label for="mc-41-4" class="mc-cell blk-wood mc-lbl-41-4"></label></div>
+<div class="mc-slot"><label for="mc-42-0" class="mc-cell blk-sky mc-lbl-42-0"></label><label for="mc-42-1" class="mc-cell blk-grass mc-lbl-42-1"></label><label for="mc-42-2" class="mc-cell blk-dirt mc-lbl-42-2"></label><label for="mc-42-3" class="mc-cell blk-stone mc-lbl-42-3"></label><label for="mc-42-4" class="mc-cell blk-wood mc-lbl-42-4"></label></div>
+<div class="mc-slot"><label for="mc-43-0" class="mc-cell blk-sky mc-lbl-43-0"></label><label for="mc-43-1" class="mc-cell blk-grass mc-lbl-43-1"></label><label for="mc-43-2" class="mc-cell blk-dirt mc-lbl-43-2"></label><label for="mc-43-3" class="mc-cell blk-stone mc-lbl-43-3"></label><label for="mc-43-4" class="mc-cell blk-wood mc-lbl-43-4"></label></div>
+<div class="mc-slot"><label for="mc-44-0" class="mc-cell blk-sky mc-lbl-44-0"></label><label for="mc-44-1" class="mc-cell blk-grass mc-lbl-44-1"></label><label for="mc-44-2" class="mc-cell blk-dirt mc-lbl-44-2"></label><label for="mc-44-3" class="mc-cell blk-stone mc-lbl-44-3"></label><label for="mc-44-4" class="mc-cell blk-wood mc-lbl-44-4"></label></div>
+<div class="mc-slot"><label for="mc-45-0" class="mc-cell blk-sky mc-lbl-45-0"></label><label for="mc-45-1" class="mc-cell blk-grass mc-lbl-45-1"></label><label for="mc-45-2" class="mc-cell blk-dirt mc-lbl-45-2"></label><label for="mc-45-3" class="mc-cell blk-stone mc-lbl-45-3"></label><label for="mc-45-4" class="mc-cell blk-wood mc-lbl-45-4"></label></div>
+<div class="mc-slot"><label for="mc-46-0" class="mc-cell blk-sky mc-lbl-46-0"></label><label for="mc-46-1" class="mc-cell blk-grass mc-lbl-46-1"></label><label for="mc-46-2" class="mc-cell blk-dirt mc-lbl-46-2"></label><label for="mc-46-3" class="mc-cell blk-stone mc-lbl-46-3"></label><label for="mc-46-4" class="mc-cell blk-wood mc-lbl-46-4"></label></div>
+<div class="mc-slot"><label for="mc-47-0" class="mc-cell blk-sky mc-lbl-47-0"></label><label for="mc-47-1" class="mc-cell blk-grass mc-lbl-47-1"></label><label for="mc-47-2" class="mc-cell blk-dirt mc-lbl-47-2"></label><label for="mc-47-3" class="mc-cell blk-stone mc-lbl-47-3"></label><label for="mc-47-4" class="mc-cell blk-wood mc-lbl-47-4"></label></div></div><div class="mc-hotbar">Cycle: 🟦 Sky ➔ 🟩 Grass ➔ 🟫 Dirt ➔ ⬜ Stone ➔ 🪵 Wood</div></div>
+    </div>
+  </div>
+
+  <div class="app-window win-ie">
+    <div class="title-bar"><span>🌐 Windows Internet Explorer</span><div class="window-controls"><label for="app-ie" class="win-btn">_</label><div class="win-btn">□</div><label for="app-ie" class="win-btn close">✕</label></div></div>
+    <input type="radio" name="ie-tab" id="ie-page-msn" class="nav-radio">
+    <input type="radio" name="ie-tab" id="ie-page-google" class="nav-radio">
+    <input type="radio" name="ie-tab" id="ie-page-robux" class="nav-radio" checked>
+    <div class="app-body">
+      <div class="ie-toolbar"><label for="ie-page-msn" class="ie-nav-btn">◀</label><label for="ie-page-robux" class="ie-nav-btn">▶</label><div class="ie-address-bar"><span>http://www.free-robux-generator-2009.net</span><span>⚠️</span></div></div>
+      <div class="ie-tabs"><label for="ie-page-robux" class="ie-tab-btn tab-robux">💎 FREE ROBUX 2009!</label><label for="ie-page-msn" class="ie-tab-btn tab-msn">MSN Home</label><label for="ie-page-google" class="ie-tab-btn tab-google">Google</label></div>
+      <div class="ie-page page-robux" style="background: linear-gradient(180deg, #1a1a2e, #16213e); color: white; text-align: center;">
+        <div style="background:#ffcc00; color:#000; font-weight:bold; padding:4px 12px; border-radius:20px; font-size:11px; margin-bottom:10px;">🎉 CONGRATULATIONS! YOU ARE THE 1,000,000th VISITOR! 🎉</div>
+        <h2 style="color:#00ff88; font-size:22px; margin-bottom:6px;">💎 FREE ROBUX GENERATOR 💎</h2>
+        <p style="font-size:12px; color:#ccc; margin-bottom:14px;">Enter your Roblox username & select your free Robux amount!</p>
+        <div style="background:rgba(255,255,255,0.1); border:1px solid #00ff88; border-radius:8px; padding:14px; width:100%; max-width:340px;">
+          <input type="text" placeholder="Enter Roblox Username..." style="width:100%; padding:8px; border-radius:4px; border:none; margin-bottom:10px; font-size:13px; user-select:text; -webkit-user-select:text;">
+          <select style="width:100%; padding:8px; border-radius:4px; border:none; margin-bottom:14px; font-size:13px; font-weight:bold;">
+            <option>💎 10,000 FREE ROBUX</option><option>💎 99,999 FREE ROBUX</option><option>💎 1,000,000 INFINITE ROBUX</option>
+          </select>
+          <label for="trigger-virus" style="display:block; background:linear-gradient(180deg, #00e676, #00a152); color:#000; font-weight:bold; padding:10px; border-radius:6px; font-size:15px; cursor:pointer;">GENERATE FREE ROBUX NOW!</label>
+        </div>
+        <p style="font-size:10px; color:#888; margin-top:10px;">100% Real No Human Verification (Totally Not a Virus)</p>
+      </div>
+      <div class="ie-page page-msn"><div style="background:#0066cc; color:white; padding:12px; border-radius:4px; margin-bottom:15px;"><h2 style="font-size:20px;">msn <span style="font-weight:300;">Windows 7 Portal</span></h2><p style="font-size:12px; opacity:0.9;">Welcome to Internet Explorer 8 on Windows 7</p></div><p style="font-size:13px;">Check out the <strong>FREE ROBUX 2009</strong> tab or play <strong>Minecraft 2D</strong> from your desktop!</p></div>
+      <div class="ie-page page-google"><div style="font-size:42px; font-weight:bold; margin-bottom:16px; letter-spacing:-2px;"><span style="color:#0039b6;">G</span><span style="color:#c41200;">o</span><span style="color:#f3c518;">o</span><span style="color:#0039b6;">g</span><span style="color:#30a72f;">l</span><span style="color:#c41200;">e</span></div><input type="text" placeholder="Search the web..." style="width:80%; max-width:360px; padding:6px 10px; border:1px solid #999; font-size:14px; margin-bottom:12px; user-select:text; -webkit-user-select:text;"><label for="ie-page-robux" class="classic-btn">Search "Free Robux"</label></div>
+    </div>
+  </div>
+
+  <div class="virus-popups">
+    <div class="error-dialog">
+      <div class="error-title"><span>⚠️ Windows Security Alert — TROJAN DETECTED!</span><span>✕</span></div>
+      <div class="error-content"><div style="font-size:36px;">☣️</div><div><strong style="color:#cc0000;">CRITICAL SYSTEM ERROR!</strong><br>File <code>FreeRobux_Generator.exe</code> has infected <code>System32</code>!<br><br>Your PC is deleting System32 to download 1,000,000 Robux...</div></div>
+      <div style="padding:10px 16px; background:#e0e0e0; display:flex; justify-content:flex-end; gap:10px;">
+        <label for="trigger-bsod" class="classic-btn" style="font-weight:bold; color:#cc0000;">Crash PC (Blue Screen)</label>
+        <label for="trigger-virus" class="classic-btn">Remove Fake Virus</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="bsod-screen">
+    <div>A problem has been detected and Windows has been shut down to prevent damage to your computer.<br><br>FAKE_ROBUX_SCAM_VIRUS_ERROR<br><br>If this is the first time you've seen this Stop error screen, restart your computer. Don't click "Free Robux" links on Internet Explorer 8!<br><br>Technical information:<br>*** STOP: 0x000000D1 (0x00000000, 0x00000002, 0x00000000, 0xF86B5A89)<br>*** ROBUX_GENERATOR.SYS - Address F86B5A89 base at F86B5000</div>
+    <div style="text-align:center;"><label for="trigger-bsod" onclick="document.getElementById('trigger-virus').checked=false;" style="display:inline-block; background:#fff; color:#0000aa; padding:8px 20px; font-weight:bold; cursor:pointer;">[ PRESS HERE TO REBOOT WINDOWS 7 ]</label></div>
+  </div>
+
+  <div class="app-window win-notepad">
+    <div class="title-bar"><span>📝 Untitled - Notepad</span><div class="window-controls"><label for="app-notepad" class="win-btn">_</label><div class="win-btn">□</div><label for="app-notepad" class="win-btn close">✕</label></div></div>
+    <div class="app-body"><div class="notepad-menu"><span>File</span><span>Edit</span><span>Format</span><span>View</span><span>Help</span></div><textarea class="notepad-area" placeholder="Type your notes here..."></textarea></div>
+  </div>
+
+  <div class="app-window win-computer">
+    <div class="title-bar"><span>💻 Computer</span><div class="window-controls"><label for="app-computer" class="win-btn">_</label><div class="win-btn">□</div><label for="app-computer" class="win-btn close">✕</label></div></div>
+    <div class="app-body"><div style="background:#f1f5fb; padding:6px 12px; border-bottom:1px solid #ccd9ea; font-size:12px;">Hard Disk Drives (1)</div><div class="drive-card"><div style="font-size:32px;">💽</div><div><div style="font-size:13px; font-weight:bold;">Local Disk (C:)</div><div class="drive-bar"><div class="drive-fill"></div></div><div style="font-size:11px; color:#555;">64.8 GB free of 100 GB</div></div></div></div>
+  </div>
+
+  <div class="start-menu">
+    <div class="start-left">
+      <label for="app-mc" class="start-item">🟩 Minecraft 2D</label>
+      <label for="app-ie" class="start-item">🌐 Internet Explorer (Free Robux)</label>
+      <label for="app-notepad" class="start-item">📝 Notepad</label>
+      <label for="app-computer" class="start-item">💻 Computer</label>
+      <label for="nav-lang" class="start-item">💿 Reinstall Windows 7</label>
+    </div>
+    <div class="start-right">
+      <div><div>User</div><div>Documents</div><div>Pictures</div><div>Control Panel</div></div>
+      <div style="border-top: 1px solid rgba(255,255,255,0.3); padding-top:8px;"><label for="nav-login" class="lock-btn">Lock</label></div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <div class="taskbar-left">
+      <label for="toggle-start" class="start-orb"><div class="win-flag" style="transform: scale(0.45) skew(-8deg, -4deg); margin:0;"><div class="flag-tl"></div><div class="flag-tr"></div><div class="flag-bl"></div><div class="flag-br"></div></div></label>
+      <label for="app-ie" class="pinned-app">🌐</label>
+      <label for="app-mc" class="pinned-app">🟩</label>
+      <label for="app-computer" class="pinned-app">💻</label>
+      <label for="app-notepad" class="pinned-app">📝</label>
+    </div>
+    <div class="tray-clock">7:58 PM<br>12/9/2026</div>
+  </div>
+</div>
+</body>
+</html>
